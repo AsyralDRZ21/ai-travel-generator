@@ -15,6 +15,42 @@ import {
 } from 'recharts';
 import './AdminPage.css';
 
+const RefreshSvg = ({ spinning }) => (
+  <svg
+    className={`admin-svg-icon ${spinning ? 'spinning' : ''}`}
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+    <path d="M3 3v5h5" />
+    <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+    <path d="M16 16h5v5" />
+  </svg>
+);
+
+const SearchSvg = () => (
+  <svg
+    className="search-box-svg"
+    width="15"
+    height="15"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <circle cx="11" cy="11" r="8" />
+    <path d="m21 21-4.3-4.3" />
+  </svg>
+);
+
 export default function AdminPage() {
   const { user, token } = useAuth();
   const navigate = useNavigate();
@@ -37,7 +73,6 @@ export default function AdminPage() {
   const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
   useEffect(() => {
-    // Extra security guard redirect
     if (user && user.role !== 'admin') {
       navigate('/dashboard');
       return;
@@ -63,7 +98,7 @@ export default function AdminPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Failed to fetch admin stats');
       setStats(data);
-      if (isManual) showNotification('Admin metrics refreshed successfully!');
+      if (isManual) showNotification('Admin metrics refreshed successfully.');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -110,7 +145,7 @@ export default function AdminPage() {
       if (!res.ok) throw new Error(data.message || 'Failed to save broadcast');
       showNotification(
         broadcastActive
-          ? '📢 Global broadcast published live to all users!'
+          ? 'Global broadcast published live to all users.'
           : 'Global broadcast saved as inactive.'
       );
     } catch (err) {
@@ -129,7 +164,7 @@ export default function AdminPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Failed to promote user');
-      showNotification(`🎉 ${name} has been promoted to Admin!`);
+      showNotification(`${name} has been promoted to Administrator.`);
       fetchAdminStats();
     } catch (err) {
       alert(err.message);
@@ -137,7 +172,7 @@ export default function AdminPage() {
   };
 
   const handleDeleteUser = async (userId, name) => {
-    if (!window.confirm(`⚠️ DANGER: Permanently delete user "${name}" and all their itineraries?`)) return;
+    if (!window.confirm(`Permanently delete user "${name}" and all their itineraries?`)) return;
     try {
       const res = await fetch(`${API_BASE}/admin/users/${userId}`, {
         method: 'DELETE',
@@ -153,22 +188,21 @@ export default function AdminPage() {
   };
 
   const handleDeletePost = async (postId) => {
-    if (!window.confirm('⚠️ Are you sure you want to permanently WIPE this community post?')) return;
+    if (!window.confirm('Are you sure you want to permanently remove this community post?')) return;
     try {
       const res = await fetch(`${API_BASE}/admin/posts/${postId}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Failed to wipe post');
-      showNotification('Community post wiped successfully.');
+      if (!res.ok) throw new Error(data.message || 'Failed to remove post');
+      showNotification('Community post removed successfully.');
       fetchAdminStats();
     } catch (err) {
       alert(err.message);
     }
   };
 
-  // Filtered users
   const filteredUsers = useMemo(() => {
     if (!stats?.recentUsers) return [];
     if (!userSearch.trim()) return stats.recentUsers;
@@ -181,7 +215,6 @@ export default function AdminPage() {
     );
   }, [stats?.recentUsers, userSearch]);
 
-  // Filtered posts
   const filteredPosts = useMemo(() => {
     if (!stats?.recentPosts) return [];
     if (!postSearch.trim()) return stats.recentPosts;
@@ -194,7 +227,6 @@ export default function AdminPage() {
     );
   }, [stats?.recentPosts, postSearch]);
 
-  // Chart data
   const chartAreaData = useMemo(() => {
     const total = stats?.totalItineraries || 0;
     return [
@@ -208,7 +240,7 @@ export default function AdminPage() {
   const chartBarData = useMemo(() => {
     return [
       { metric: 'Users', total: stats?.totalUsers || 0 },
-      { metric: 'Plans', total: stats?.totalItineraries || 0 },
+      { metric: 'Itineraries', total: stats?.totalItineraries || 0 },
       { metric: 'Community', total: stats?.totalPosts || 0 }
     ];
   }, [stats]);
@@ -229,7 +261,7 @@ export default function AdminPage() {
             </div>
             <h1 className="admin-hero-title">System Overview & Management</h1>
             <p className="admin-hero-subtitle">
-              Monitor real-time AI generation metrics, manage platform accounts, and maintain community safety.
+              Monitor platform activity, manage user accounts, and maintain community safety.
             </p>
           </div>
 
@@ -240,41 +272,40 @@ export default function AdminPage() {
               disabled={refreshing}
               title="Refresh platform statistics"
             >
-              <span className={`refresh-icon ${refreshing ? 'spinning' : ''}`}>🔄</span>
+              <RefreshSvg spinning={refreshing} />
               <span>{refreshing ? 'Refreshing...' : 'Refresh Metrics'}</span>
             </button>
           </div>
         </section>
 
-        {/* Floating alerts */}
+        {/* Alerts */}
         {error && (
           <div className="admin-toast-banner error-banner">
-            <span>⚠️ {error}</span>
-            <button onClick={() => setError('')} className="btn-close-toast">×</button>
+            <span>{error}</span>
+            <button onClick={() => setError('')} className="btn-close-toast" aria-label="Close error">×</button>
           </div>
         )}
 
         {successMsg && (
           <div className="admin-toast-banner success-banner">
-            <span>✅ {successMsg}</span>
-            <button onClick={() => setSuccessMsg('')} className="btn-close-toast">×</button>
+            <span>{successMsg}</span>
+            <button onClick={() => setSuccessMsg('')} className="btn-close-toast" aria-label="Close notice">×</button>
           </div>
         )}
 
         {loading ? (
           <div className="admin-loading-state">
             <div className="admin-spinner"></div>
-            <p>Loading enterprise platform metrics...</p>
+            <p>Loading platform metrics...</p>
           </div>
         ) : stats ? (
           <>
-            {/* KPI Cards Grid */}
+            {/* KPI Cards Grid (3 balanced cards) */}
             <section className="admin-kpi-grid">
-              {/* Card 1: Users */}
               <div className="admin-kpi-card">
                 <div className="kpi-card-header">
-                  <span className="kpi-card-icon-badge">👥</span>
-                  <span className="kpi-tag-trend">Total Registered</span>
+                  <span className="kpi-label">Registered Users</span>
+                  <span className="kpi-tag-trend">Accounts</span>
                 </div>
                 <div className="kpi-value-row">
                   <span className="kpi-number">{stats.totalUsers || 0}</span>
@@ -282,11 +313,10 @@ export default function AdminPage() {
                 <div className="kpi-meta-text">Active traveler accounts</div>
               </div>
 
-              {/* Card 2: Itineraries */}
               <div className="admin-kpi-card highlight-card">
                 <div className="kpi-card-header">
-                  <span className="kpi-card-icon-badge">🗺️</span>
-                  <span className="kpi-tag-trend success-trend">AI Generated</span>
+                  <span className="kpi-label">Generated Itineraries</span>
+                  <span className="kpi-tag-trend success-trend">Planner</span>
                 </div>
                 <div className="kpi-value-row">
                   <span className="kpi-number">{stats.totalItineraries || 0}</span>
@@ -294,38 +324,23 @@ export default function AdminPage() {
                 <div className="kpi-meta-text">Full travel plans constructed</div>
               </div>
 
-              {/* Card 3: Community Posts */}
               <div className="admin-kpi-card">
                 <div className="kpi-card-header">
-                  <span className="kpi-card-icon-badge">💬</span>
-                  <span className="kpi-tag-trend">Community Hub</span>
+                  <span className="kpi-label">Community Posts</span>
+                  <span className="kpi-tag-trend">Discussions</span>
                 </div>
                 <div className="kpi-value-row">
                   <span className="kpi-number">{stats.totalPosts || 0}</span>
                 </div>
                 <div className="kpi-meta-text">Travel discussions shared</div>
               </div>
-
-              {/* Card 4: AI Engine Health */}
-              <div className="admin-kpi-card engine-card">
-                <div className="kpi-card-header">
-                  <span className="kpi-card-icon-badge">⚡</span>
-                  <span className="kpi-tag-trend engine-status">Gemini 2.5 Flash</span>
-                </div>
-                <div className="kpi-value-row">
-                  <span className="kpi-number cost-number">
-                    ~${((stats.totalItineraries || 0) * 0.0015).toFixed(2)}
-                  </span>
-                </div>
-                <div className="kpi-meta-text">Est. AI token compute cost</div>
-              </div>
             </section>
 
             {/* Global Broadcast Announcement Section */}
             <section className="admin-section-card broadcast-card">
-              <div className="section-card-header">
+              <div className="section-card-header wrap-header">
                 <div>
-                  <h2 className="section-card-title">📢 Global Announcement Broadcast</h2>
+                  <h2 className="section-card-title">Global Announcement Broadcast</h2>
                   <p className="section-card-desc">
                     Publish a live notice or maintenance alert displayed to all visitors and active travelers.
                   </p>
@@ -341,7 +356,7 @@ export default function AdminPage() {
                   <input
                     type="text"
                     className="broadcast-input"
-                    placeholder="E.g., 📢 Welcome to Smart Travel! Gemini AI 2.5 Flash engine is now active for instant itineraries."
+                    placeholder="E.g., Welcome to Smart Travel! System updates and travel notices appear here."
                     value={broadcastText}
                     onChange={(e) => setBroadcastText(e.target.value)}
                   />
@@ -366,32 +381,33 @@ export default function AdminPage() {
               </form>
             </section>
 
-            {/* Recharts Analytics Grid */}
+            {/* Analytics Grid */}
             <section className="admin-charts-grid">
               <div className="admin-chart-box">
                 <div className="chart-box-header">
-                  <h3 className="chart-box-title">📈 AI Engine Itinerary Throughput</h3>
+                  <h3 className="chart-box-title">Itinerary Generation Trend</h3>
                   <span className="chart-box-badge">Weekly Output</span>
                 </div>
                 <div className="chart-container-inner">
                   <ResponsiveContainer width="100%" height={260}>
-                    <AreaChart data={chartAreaData} margin={{ top: 10, right: 20, left: -20, bottom: 0 }}>
+                    <AreaChart data={chartAreaData} margin={{ top: 10, right: 16, left: -16, bottom: 0 }}>
                       <defs>
                         <linearGradient id="wiseGreenGradient" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#9FE870" stopOpacity={0.7} />
+                          <stop offset="5%" stopColor="#9FE870" stopOpacity={0.65} />
                           <stop offset="95%" stopColor="#9FE870" stopOpacity={0.02} />
                         </linearGradient>
                       </defs>
                       <CartesianGrid strokeDasharray="3 3" stroke="#e6ece0" vertical={false} />
-                      <XAxis dataKey="name" stroke="#718096" fontSize={12} tickLine={false} />
-                      <YAxis stroke="#718096" fontSize={12} tickLine={false} allowDecimals={false} />
+                      <XAxis dataKey="name" stroke="#637a59" fontSize={12} tickLine={false} axisLine={false} />
+                      <YAxis stroke="#637a59" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
                       <Tooltip
                         contentStyle={{
                           background: '#163300',
                           border: '1px solid #9FE870',
                           borderRadius: 10,
                           color: '#ffffff',
-                          fontWeight: 600
+                          fontWeight: 600,
+                          fontSize: '0.85rem'
                         }}
                         itemStyle={{ color: '#9FE870' }}
                       />
@@ -411,26 +427,27 @@ export default function AdminPage() {
 
               <div className="admin-chart-box">
                 <div className="chart-box-header">
-                  <h3 className="chart-box-title">📊 Platform Distribution</h3>
-                  <span className="chart-box-badge">Platform Breakdown</span>
+                  <h3 className="chart-box-title">Platform Distribution</h3>
+                  <span className="chart-box-badge">Overview</span>
                 </div>
                 <div className="chart-container-inner">
                   <ResponsiveContainer width="100%" height={260}>
-                    <BarChart data={chartBarData} margin={{ top: 10, right: 20, left: -20, bottom: 0 }}>
+                    <BarChart data={chartBarData} margin={{ top: 10, right: 16, left: -16, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#e6ece0" vertical={false} />
-                      <XAxis dataKey="metric" stroke="#718096" fontSize={12} tickLine={false} />
-                      <YAxis stroke="#718096" fontSize={12} tickLine={false} allowDecimals={false} />
+                      <XAxis dataKey="metric" stroke="#637a59" fontSize={12} tickLine={false} axisLine={false} />
+                      <YAxis stroke="#637a59" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
                       <Tooltip
                         contentStyle={{
                           background: '#163300',
                           border: '1px solid #9FE870',
                           borderRadius: 10,
                           color: '#ffffff',
-                          fontWeight: 600
+                          fontWeight: 600,
+                          fontSize: '0.85rem'
                         }}
                         itemStyle={{ color: '#9FE870' }}
                       />
-                      <Bar dataKey="total" name="Total Records" fill="#163300" radius={[6, 6, 0, 0]} />
+                      <Bar dataKey="total" name="Total Records" fill="#163300" radius={[8, 8, 0, 0]} maxBarSize={56} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -441,21 +458,21 @@ export default function AdminPage() {
             <section className="admin-section-card">
               <div className="section-card-header wrap-header">
                 <div>
-                  <h2 className="section-card-title">👥 User Directory & Accounts</h2>
+                  <h2 className="section-card-title">User Directory & Accounts</h2>
                   <p className="section-card-desc">
                     Manage registered traveler profiles and assign administrative privileges.
                   </p>
                 </div>
                 <div className="section-search-box">
-                  <span className="search-box-icon">🔍</span>
+                  <SearchSvg />
                   <input
                     type="text"
-                    placeholder="Search by name, email, role..."
+                    placeholder="Search by name, email, or role..."
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
                   />
                   {userSearch && (
-                    <button className="btn-clear-search" onClick={() => setUserSearch('')}>×</button>
+                    <button className="btn-clear-search" onClick={() => setUserSearch('')} aria-label="Clear search">×</button>
                   )}
                 </div>
               </div>
@@ -484,14 +501,14 @@ export default function AdminPage() {
                                 </div>
                                 <div className="user-name-box">
                                   <strong>{u.fullName}</strong>
-                                  {isSelf && <span className="self-tag">(You)</span>}
+                                  {isSelf && <span className="self-tag">You</span>}
                                 </div>
                               </div>
                             </td>
                             <td className="table-cell-email">{u.email}</td>
                             <td>
                               <span className={`pill-badge badge-${u.role}`}>
-                                {u.role === 'admin' ? '🛡️ ADMIN' : '👤 USER'}
+                                {u.role === 'admin' ? 'ADMIN' : 'USER'}
                               </span>
                             </td>
                             <td className="table-cell-date">
@@ -509,7 +526,7 @@ export default function AdminPage() {
                                     onClick={() => handlePromoteUser(u._id, u.fullName)}
                                     title="Grant admin privileges"
                                   >
-                                    ⭐ Promote
+                                    Promote
                                   </button>
                                 )}
                                 <button
@@ -518,7 +535,7 @@ export default function AdminPage() {
                                   disabled={isSelf}
                                   title={isSelf ? 'Cannot delete your own account' : 'Delete user permanently'}
                                 >
-                                  🗑️ Delete
+                                  Delete
                                 </button>
                               </div>
                             </td>
@@ -541,13 +558,13 @@ export default function AdminPage() {
             <section className="admin-section-card">
               <div className="section-card-header wrap-header">
                 <div>
-                  <h2 className="section-card-title">🛡️ Community Content Moderation</h2>
+                  <h2 className="section-card-title">Community Content Moderation</h2>
                   <p className="section-card-desc">
-                    Review live community feed discussions and purge inappropriate or spam content.
+                    Review live community feed discussions and remove inappropriate or spam content.
                   </p>
                 </div>
                 <div className="section-search-box">
-                  <span className="search-box-icon">🔍</span>
+                  <SearchSvg />
                   <input
                     type="text"
                     placeholder="Search posts or authors..."
@@ -555,7 +572,7 @@ export default function AdminPage() {
                     onChange={(e) => setPostSearch(e.target.value)}
                   />
                   {postSearch && (
-                    <button className="btn-clear-search" onClick={() => setPostSearch('')}>×</button>
+                    <button className="btn-clear-search" onClick={() => setPostSearch('')} aria-label="Clear search">×</button>
                   )}
                 </div>
               </div>
@@ -603,7 +620,7 @@ export default function AdminPage() {
                               onClick={() => handleDeletePost(post._id)}
                               title="Permanently remove this community post"
                             >
-                              🛡️ Wipe Post
+                              Remove Post
                             </button>
                           </td>
                         </tr>

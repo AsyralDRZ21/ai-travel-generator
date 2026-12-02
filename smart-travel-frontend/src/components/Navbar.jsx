@@ -48,10 +48,10 @@ const NAV_GROUPS = [
 const ADMIN_GROUPS = [
   {
     group: 'ADMIN',
-    groupIcon: <img src="/crown.png" alt="crown" style={{ width: '28px', height: '28px', objectFit: 'contain' }} />,
+    groupIcon: <img src="/crown.png" alt="Admin" style={{ width: '24px', height: '24px', objectFit: 'contain' }} />,
     items: [
-      { label: 'Admin Dashboard', path: '/admin',     icon: '📋' },
-      { label: 'Community Hub',   path: '/community', icon: '🌍' },
+      { label: 'Admin Dashboard', path: '/admin',     icon: <img src="/statistics.png" alt="Admin Dashboard" style={{ width: '28px', height: '28px', objectFit: 'contain' }} /> },
+      { label: 'Community Hub',   path: '/community', icon: <img src="/community.png" alt="Community Hub" style={{ width: '28px', height: '28px', objectFit: 'contain' }} /> },
     ]
   }
 ];

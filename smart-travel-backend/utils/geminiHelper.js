@@ -1,4 +1,5 @@
 const { GoogleGenAI } = require('@google/genai');
+const Groq = require('groq-sdk');
 
 // Verified working Gemini models ordered by speed & reliability
 const GEMINI_MODELS = [
@@ -9,33 +10,84 @@ const GEMINI_MODELS = [
   'gemini-flash-latest',
 ];
 
+const GROQ_MODELS = [
+  'llama-3.3-70b-versatile',
+  'llama-3.1-8b-instant',
+];
+
 function getGeminiClient() {
   if (!process.env.GEMINI_API_KEY) return null;
   return new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 }
 
-/**
- * Generates text using Gemini with automatic fallback across verified models.
- */
-async function generateWithFallback(prompt) {
-  const ai = getGeminiClient();
-  if (!ai) {
-    throw new Error('GEMINI_API_KEY is not configured');
-  }
+function getGroqClient() {
+  if (!process.env.GROQ_API_KEY) return null;
+  return new Groq({ apiKey: process.env.GROQ_API_KEY });
+}
+
+async function generateWithGroq(prompt) {
+  const groq = getGroqClient();
+  if (!groq) return null;
 
   let lastError;
-  for (const model of GEMINI_MODELS) {
+  for (const model of GROQ_MODELS) {
     try {
-      const result = await ai.models.generateContent({ model, contents: prompt });
-      if (result && result.text) {
-        return result.text;
-      }
+      const completion = await groq.chat.completions.create({
+        model,
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.7,
+      });
+      const text = completion?.choices?.[0]?.message?.content;
+      if (text) return text;
     } catch (err) {
-      console.warn(`Model ${model} failed, trying next... (${err.message?.substring(0, 80)})`);
+      console.warn(`Groq model ${model} failed:`, err.message?.substring(0, 80));
       lastError = err;
     }
   }
-  throw lastError || new Error('All Gemini models failed to respond');
+  throw lastError || new Error('All Groq models failed');
+}
+
+/**
+ * Generates text using Gemini with automatic fallback across verified models,
+ * and falls back to Groq if Gemini is unavailable or geo-restricted on the server.
+ */
+async function generateWithFallback(prompt) {
+  const ai = getGeminiClient();
+  const hasGroq = Boolean(process.env.GROQ_API_KEY);
+
+  if (!ai && !hasGroq) {
+    throw new Error('Neither GEMINI_API_KEY nor GROQ_API_KEY is configured');
+  }
+
+  let lastError;
+  if (ai) {
+    for (const model of GEMINI_MODELS) {
+      try {
+        const result = await ai.models.generateContent({ model, contents: prompt });
+        if (result && result.text) {
+          return result.text;
+        }
+      } catch (err) {
+        const msg = err.message || '';
+        console.warn(`Model ${model} failed:`, msg.substring(0, 100));
+        lastError = err;
+        // Geo-location restriction applies to all Gemini models from this server IP — skip retrying others
+        if (/location is not supported|FAILED_PRECONDITION/i.test(msg)) {
+          break;
+        }
+      }
+    }
+  }
+
+  if (hasGroq) {
+    try {
+      return await generateWithGroq(prompt);
+    } catch (groqErr) {
+      lastError = groqErr;
+    }
+  }
+
+  throw lastError || new Error('All AI models failed to respond');
 }
 
 /**

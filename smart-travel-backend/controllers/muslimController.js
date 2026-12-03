@@ -2,10 +2,10 @@ const axios = require('axios');
 const { generateWithFallback, parseJsonFromAI } = require('../utils/geminiHelper');
 
 const PLACES_API_KEY = process.env.GOOGLE_PLACES_API_KEY;
-const ai = process.env.GEMINI_API_KEY;
+const hasAiKey = Boolean(process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY);
 
 async function generateVisaWithFallback(prompt) {
-  if (!ai) return null;
+  if (!hasAiKey) return null;
   try {
     return await generateWithFallback(prompt);
   } catch (err) {
@@ -955,8 +955,8 @@ exports.getVisaInfo = async (req, res) => {
       }
     }
 
-    // 4. Use Gemini AI fallback for dynamic multi-country passport visa analysis
-    if (ai) {
+    // 4. Use AI fallback (Gemini / Groq) for dynamic multi-country passport visa analysis
+    if (hasAiKey) {
       try {
         const prompt = `You are an international consular & immigration travel expert.
 Analyze the tourist visa and entry requirements specifically for a citizen of "${passportCountry}" holding a valid "${passportCountry}" passport travelling to "${destination}".

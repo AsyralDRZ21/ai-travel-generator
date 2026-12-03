@@ -9,8 +9,8 @@ exports.getRecommendations = async (req, res) => {
     const travelStyles = user.preferences?.travelStyles || [];
     const styleString = travelStyles.length > 0 ? travelStyles.join(', ') : 'general tourist attractions';
 
-    if (!process.env.GEMINI_API_KEY) {
-      return res.status(500).json({ message: 'GEMINI_API_KEY is not configured' });
+    if (!process.env.GEMINI_API_KEY && !process.env.GROQ_API_KEY) {
+      return res.status(500).json({ message: 'AI API key is not configured' });
     }
 
     const prompt = `Act as an expert travel agent. 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback, useState } from 'react';
+import { useEffect, useRef, useCallback, useState, useMemo } from 'react';
 import { GoogleMap, useJsApiLoader, MarkerF, InfoWindowF } from '@react-google-maps/api';
 
 const containerStyle = {
@@ -44,14 +44,28 @@ export default function MapComponent({ markers = [] }) {
   const mapRef = useRef(null);
   const [selectedMarker, setSelectedMarker] = useState(null);
 
-  const validMarkers = markers.filter(m => m.lat && m.lng);
+  const validMarkers = useMemo(() => {
+    return (markers || [])
+      .map(m => ({
+        ...m,
+        lat: Number(m.lat),
+        lng: Number(m.lng),
+      }))
+      .filter(m => Number.isFinite(m.lat) && Number.isFinite(m.lng) && (m.lat !== 0 || m.lng !== 0));
+  }, [markers]);
+
+  const markersKey = useMemo(
+    () => validMarkers.map(m => `${m.lat},${m.lng},${m.title || ''}`).join('|'),
+    [validMarkers]
+  );
 
   const onLoad = useCallback((map) => {
     mapRef.current = map;
   }, []);
 
-  // Fit bounds when markers change
+  // Reset selected popup and fit bounds only when the marker set actually changes
   useEffect(() => {
+    setSelectedMarker(null);
     if (!mapRef.current || validMarkers.length === 0) return;
 
     if (validMarkers.length === 1) {
@@ -62,7 +76,8 @@ export default function MapComponent({ markers = [] }) {
       validMarkers.forEach(m => bounds.extend({ lat: m.lat, lng: m.lng }));
       mapRef.current.fitBounds(bounds, { top: 50, bottom: 50, left: 50, right: 50 });
     }
-  }, [validMarkers]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [markersKey]);
 
   if (loadError) {
     return (

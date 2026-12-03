@@ -1,28 +1,5 @@
-const { GoogleGenAI } = require('@google/genai');
 const Itinerary = require('../models/Itinerary');
-
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-
-// Fallback models — tries each in order if one is busy/unavailable
-const GEMINI_MODELS = [
-  'gemini-flash-lite-latest',
-  'gemini-flash-latest',
-  'gemini-pro-latest',
-];
-
-async function generateWithFallback(prompt) {
-  let lastError;
-  for (const model of GEMINI_MODELS) {
-    try {
-      const result = await ai.models.generateContent({ model, contents: prompt });
-      return result.text;
-    } catch (err) {
-      console.warn(`Model ${model} failed, trying next... (${err.message?.substring(0, 60)})`);
-      lastError = err;
-    }
-  }
-  throw lastError;
-}
+const { generateWithFallback } = require('../utils/geminiHelper');
 
 // @route   POST /api/itinerary/generate
 // @desc    Generate AI itinerary using Gemini
@@ -154,17 +131,27 @@ Make sure the JSON is complete and valid for all ${duration} days. Provide rough
 exports.getItineraries = async (req, res) => {
   try {
     const itineraries = await Itinerary.find({ userId: req.user.userId }).sort({ createdAt: -1 });
-    const formatted = itineraries.map(i => ({
-      _id: i._id,
-      destination: i.destination,
-      duration: i.duration,
-      travelStyle: i.travelStyle,
-      budget: i.budget,
-      currency: i.currency,
-      status: i.status || 'planned',
-      createdAt: i.createdAt,
-      plan: JSON.parse(i.generatedPlan)
-    }));
+    const formatted = itineraries.map(i => {
+      let parsedPlan = {};
+      try {
+        parsedPlan = JSON.parse(i.generatedPlan);
+      } catch {
+        parsedPlan = { overview: 'Saved itinerary data could not be parsed.', days: [] };
+      }
+      return {
+        _id: i._id,
+        destination: i.destination,
+        duration: i.duration,
+        startDate: i.startDate || '',
+        endDate: i.endDate || '',
+        travelStyle: i.travelStyle,
+        budget: i.budget,
+        currency: i.currency,
+        status: i.status || 'planned',
+        createdAt: i.createdAt,
+        plan: parsedPlan
+      };
+    });
     res.json(formatted);
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });

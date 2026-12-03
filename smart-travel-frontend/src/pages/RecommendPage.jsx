@@ -23,7 +23,8 @@ export default function RecommendPage() {
       const data = await res.json();
       
       if (!res.ok) {
-        throw new Error(data.message || 'Failed to fetch recommendations');
+        const detail = data.error ? ` (${data.error})` : '';
+        throw new Error((data.message || 'Failed to fetch recommendations') + detail);
       }
       
       setRecommendations(data.recommendations);

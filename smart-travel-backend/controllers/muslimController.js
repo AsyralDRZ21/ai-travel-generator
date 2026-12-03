@@ -1,26 +1,17 @@
 const axios = require('axios');
-const { GoogleGenAI } = require('@google/genai');
+const { generateWithFallback, parseJsonFromAI } = require('../utils/geminiHelper');
 
 const PLACES_API_KEY = process.env.GOOGLE_PLACES_API_KEY;
-const ai = process.env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : null;
-
-const GEMINI_MODELS = [
-  'gemini-flash-lite-latest',
-  'gemini-flash-latest',
-  'gemini-pro-latest',
-];
+const ai = process.env.GEMINI_API_KEY;
 
 async function generateVisaWithFallback(prompt) {
   if (!ai) return null;
-  for (const model of GEMINI_MODELS) {
-    try {
-      const result = await ai.models.generateContent({ model, contents: prompt });
-      return result.text;
-    } catch (err) {
-      console.warn(`Visa AI model ${model} error:`, err.message?.substring(0, 60));
-    }
+  try {
+    return await generateWithFallback(prompt);
+  } catch (err) {
+    console.warn('Visa AI error:', err.message?.substring(0, 80));
+    return null;
   }
-  return null;
 }
 
 // ─── PRAYER TIMES ─────────────────────────────────────────────────────────────

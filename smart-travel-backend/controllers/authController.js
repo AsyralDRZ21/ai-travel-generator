@@ -45,7 +45,7 @@ exports.register = async (req, res) => {
     // Create JSON Web Token (JWT)
     const token = jwt.sign(
       { userId: newUser._id, role: newUser.role },
-      process.env.JWT_SECRET || 'secret_token_placeholder',
+      process.env.JWT_SECRET || 'smart_travel_super_secret_jwt_key_2024',
       { expiresIn: '1d' }
     );
 
@@ -98,7 +98,7 @@ exports.login = async (req, res) => {
     // Create JSON Web Token (JWT)
     const token = jwt.sign(
       { userId: user._id, role: user.role },
-      process.env.JWT_SECRET || 'secret_token_placeholder',
+      process.env.JWT_SECRET || 'smart_travel_super_secret_jwt_key_2024',
       { expiresIn: '1d' }
     );
 
@@ -204,6 +204,7 @@ exports.getUserStats = async (req, res) => {
 
     const userId = req.user.userId;
     const user = await User.findById(userId);
+    if (!user) return res.status(404).json({ message: 'User not found' });
 
     // Itinerary stats
     const itineraries = await Itinerary.find({ userId });

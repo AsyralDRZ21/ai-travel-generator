@@ -1,14 +1,7 @@
 const axios = require('axios');
-const { GoogleGenAI } = require('@google/genai');
+const { generateWithFallback, parseJsonFromAI } = require('../utils/geminiHelper');
 
 const PLACES_API_KEY = process.env.GOOGLE_PLACES_API_KEY;
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-
-const GEMINI_MODELS = [
-  'gemini-flash-lite-latest',
-  'gemini-flash-latest',
-  'gemini-pro-latest',
-];
 
 /**
  * Determine accommodation tier based on:
@@ -160,29 +153,25 @@ Respond ONLY with a valid JSON array of objects (no markdown, no code blocks):
 ]
 Important: Ensure the hotels are real, well-known properties in or around ${destination}.`;
 
-  for (const model of GEMINI_MODELS) {
-    try {
-      const result = await ai.models.generateContent({ model, contents: prompt });
-      const text = result.text || '';
-      const match = text.match(/\[[\s\S]*\]/);
-      if (match) {
-        const parsed = JSON.parse(match[0]);
-        return parsed.map((item, idx) => ({
-          id: `gemini-hotel-${idx}-${Date.now()}`,
-          name: item.name || 'Quality Accommodation',
-          address: item.address || destination,
-          rating: item.rating || 4.4,
-          totalRatings: item.totalRatings || 850,
-          priceLevel: item.priceLevel || 2,
-          photoUrl: null,
-          mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((item.name || 'hotel') + ' ' + destination)}`,
-          tierBadge: tierConfig.badge,
-          tierBadgeColor: tierConfig.badgeColor
-        }));
-      }
-    } catch (err) {
-      console.warn(`Gemini hotel model ${model} failed:`, err.message);
+  try {
+    const text = await generateWithFallback(prompt);
+    const parsed = parseJsonFromAI(text, 'array');
+    if (Array.isArray(parsed)) {
+      return parsed.map((item, idx) => ({
+        id: `gemini-hotel-${idx}-${Date.now()}`,
+        name: item.name || 'Quality Accommodation',
+        address: item.address || destination,
+        rating: item.rating || 4.4,
+        totalRatings: item.totalRatings || 850,
+        priceLevel: item.priceLevel || 2,
+        photoUrl: null,
+        mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((item.name || 'hotel') + ' ' + destination)}`,
+        tierBadge: tierConfig.badge,
+        tierBadgeColor: tierConfig.badgeColor
+      }));
     }
+  } catch (err) {
+    console.warn('Gemini hotel fallback failed:', err.message);
   }
   return [];
 }

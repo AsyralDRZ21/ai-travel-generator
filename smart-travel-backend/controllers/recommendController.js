@@ -1,5 +1,5 @@
-const { GoogleGenAI } = require('@google/genai');
 const User = require('../models/User');
+const { generateWithFallback, parseJsonFromAI } = require('../utils/geminiHelper');
 
 exports.getRecommendations = async (req, res) => {
   try {
@@ -9,13 +9,13 @@ exports.getRecommendations = async (req, res) => {
     const travelStyles = user.preferences?.travelStyles || [];
     const styleString = travelStyles.length > 0 ? travelStyles.join(', ') : 'general tourist attractions';
 
-    if (!process.env.GEMINI_API_KEY) return res.status(500).json({ message: 'GEMINI_API_KEY is not configured' });
-
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(500).json({ message: 'GEMINI_API_KEY is not configured' });
+    }
 
     const prompt = `Act as an expert travel agent. 
 The user is interested in these travel styles: ${styleString}.
-Recommend 6 diverse and amazing destinations around the world that perfectly match these interests. Make sure they are from different continents/regions.
+Recommend 6 strictly unique, diverse, and amazing destinations around the world that perfectly match these interests (no duplicate cities or countries). Make sure they span different continents/regions.
 
 Respond EXACTLY with a JSON array of 6 objects containing details for each destination.
 Format requirements:
@@ -32,14 +32,22 @@ Format requirements:
 
 Do NOT include any markdown code blocks, do NOT write \`\`\`json, just return the raw JSON array.`;
 
-    const result = await ai.models.generateContent({ model: 'gemini-flash-lite-latest', contents: prompt });
-    let text = result.text.replace(/^```json?\n?/, '').replace(/\n?```$/, '').trim();
+    const text = await generateWithFallback(prompt);
+    const recommendations = parseJsonFromAI(text, 'array');
 
-    const recommendations = JSON.parse(text);
+    if (!Array.isArray(recommendations) || recommendations.length === 0) {
+      throw new Error('AI returned an invalid recommendation format');
+    }
+
     res.status(200).json({ recommendations });
-
   } catch (error) {
     console.error('Gemini Recommendation Error:', error);
-    res.status(500).json({ message: 'Server error generating recommendations', error: error.message });
+    const isBusy = /429|503|quota|overloaded|high demand|RESOURCE_EXHAUSTED|UNAVAILABLE/i.test(error.message || '');
+    res.status(isBusy ? 503 : 500).json({
+      message: isBusy
+        ? 'AI recommendation engine is temporarily busy. Please try again in a few moments.'
+        : 'Server error generating recommendations',
+      error: error.message
+    });
   }
 };
